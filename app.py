@@ -104,3 +104,19 @@ with st.expander("About the saved model"):
     st.write("RBF support vector machine · 242 training records · 61 test records. The saved pipeline fills missing vessel counts, standardizes six measurements and encodes categories into a total of 19 inputs.")
     st.write("Test accuracy 90.2% (55/61) · Recall 87.5% (28/32) · Five-fold training accuracy 81.8% on average. The small test set limits generalization.")
     st.markdown("[UCI Heart Disease dataset](https://doi.org/10.24432/C52P4X) · Cleveland subset. Numeric inputs use the observed ranges.")
+
+st.html("""
+<style>
+.team46{border-top:1px solid #c7dede;margin:18px 0 0;padding:24px 6px 10px;text-align:center;font:15px/1.7 system-ui;color:#173e4a}
+.team46 strong{display:block;color:#006b64;font-size:15px}
+.team46 small{display:block;color:#48626c;font-size:13px;margin-top:5px}
+.team46 span{white-space:nowrap}
+.team46 i{color:#43857e;padding:0 10px}
+@media(max-width:600px){.team46 span{display:block}.team46 i{display:none}}
+</style>
+<footer class="team46">
+<strong>Developed by Data Trio · Team 46</strong>
+<span>Moldakhan Nazerke</span><i>·</i><span>Madi Adilet</span><i>·</i><span>Duisenbay Olzhas</span>
+<small>Introduction to Machine Learning · Final Project · 2026</small>
+</footer>
+""")
