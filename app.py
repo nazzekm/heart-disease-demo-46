@@ -41,6 +41,11 @@ header[data-testid=stHeader]{background:transparent}
 .outcome.c1{background:#ffede4;color:#793616;border-color:#d56937}
 .outcome strong{display:block;font:700 24px system-ui;margin-bottom:6px}
 @media(max-width:720px){.hero{padding:22px}.hero .pulse{opacity:.15;width:70%}.hero p{max-width:100%}.hero h1,.hero p,.kicker{position:relative}.stMainBlockContainer{padding:3.5rem 12px}.st-key-rest,.st-key-exercise,.st-key-cases{padding:16px}.section{font-size:18px}.kicker{letter-spacing:1px}}
+.stApp [data-testid=stNumberInput] :is(input,button,[data-baseweb],div:has(>input),div:has(>button)){background-color:#f1f7f8!important;color:#103845!important}
+.stApp [data-testid=stNumberInput] svg{fill:currentColor}
+.stApp [data-testid=stNumberInput] input{border-radius:0!important}
+.stApp .stRadio [role=radiogroup] label:has(input:checked)>div:first-child{background:#00756e}
+.stApp .stRadio [role=radiogroup] label>div:first-child:has(input:not(:checked)){background:#8fa8ae}
 </style>
 <div class="hero">
 <div class="pulse"></div>
