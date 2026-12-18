@@ -22,8 +22,7 @@ st.html("""
 header[data-testid=stHeader]{background:#eff6f6!important}
 header[data-testid=stHeader] :is(button,a,svg,span,i){color:#103845!important}
 header[data-testid=stHeader] button:hover{background:#d9efec!important}
-header[data-testid=stHeader] svg:not([fill="none"]),header[data-testid=stHeader] svg path:not([fill="none"]){fill:currentColor!important}
-header[data-testid=stHeader] svg [stroke]:not([stroke="none"]){stroke:currentColor!important}
+header[data-testid=stHeader] [data-testid=stToolbarActionButtonIcon]{filter:brightness(0) saturate(100%) invert(19%) sepia(25%) saturate(1270%) hue-rotate(148deg)!important}
 .stApp .profile-grid{overflow:auto;border:1px solid #c6deda;border-radius:12px}
 .stApp .profile-grid table{width:100%;border-collapse:collapse;margin:0;font-size:14px}
 .stApp .profile-grid :is(td,th){padding:10px 12px;text-align:left!important;color:#103845!important;background:white!important;border:0;border-bottom:1px solid #dcebe9}
