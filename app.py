@@ -57,6 +57,17 @@ header[data-testid=stHeader] [data-testid=stToolbarActionButtonIcon]{filter:brig
 .stApp [data-testid=stNumberInput] input{border-radius:0!important}
 .stApp .stRadio [role=radiogroup] label:has(input:checked)>div:first-child{background:#00756e}
 .stApp .stRadio [role=radiogroup] label>div:first-child:has(input:not(:checked)){background:#8fa8ae}
+.stApp .profile-grid :is(th,td){-webkit-text-fill-color:#103845!important;opacity:1!important}
+.stApp .st-key-compare .profile-grid :is(th,td){min-width:clamp(106px,18vw,185px)}
+.stApp .st-key-compare .profile-grid tr>:first-child{position:sticky;left:0;z-index:1;font-weight:600;box-shadow:1px 0 #c6deda}
+.stApp .profile-grid td:last-child{font-variant-numeric:tabular-nums}
+.stApp [data-testid=stCaptionContainer],.stApp [data-testid=stCaptionContainer] *{color:#385762!important;opacity:1!important}
+.stApp [data-testid=stNumberInput] input::placeholder{color:#496571!important;-webkit-text-fill-color:#496571!important;opacity:1}
+.stApp [data-testid=stAlert]{background:#e4f5f3!important}
+.stApp [data-testid=stAlert] *{color:#103845!important}
+.stApp [data-testid=stBaseButton-primary]:disabled{opacity:1;background:#526d74!important;color:white!important}
+.stApp [data-testid=stBaseButton-primary]:disabled *{color:white!important}
+.stApp .st-key-dashboard a{color:#006760!important}
 </style>
 <div class="hero">
 <div class="pulse"></div>
@@ -117,12 +128,20 @@ predictions = ["No heart disease predicted", "Heart disease predicted"]
 colors = ["#008477", "#c35430"]
 
 
+custom = "New profile"
+state.setdefault("serial", 2)
+state.setdefault("generation", 0)
+
+
 def reset():
-    state.profile = "Example A"
-    for profile in examples:
-        for name in names:
-            state.pop(profile + name, None)
+    state.profile = custom if state.profile == custom else "Example A"
+    state.generation += 1
     state.pop("current", None)
+
+
+def grid(data):
+    html = pd.DataFrame(data).to_html(index=False, border=0, escape=True)
+    st.html('<div class="profile-grid" tabindex="0">' + html + '</div>')
 
 
 def display_values(values):
@@ -143,8 +162,9 @@ def bar(title, value, fraction, signed=False):
 predict, compare, dashboard, history = st.tabs(["Predict", "Compare", "Model", "History"])
 with predict:
     with st.container(key="cases"):
-        case = st.radio("Choose a sample profile, then edit any measurement", list(examples), horizontal=True, key="profile")
-    values = dict(zip(model.feature_names_in_, examples[case]))
+        case = st.radio("Start with an example or enter your own fictional data", [*examples, custom], horizontal=True, key="profile")
+        st.caption("Predict saves each new or edited profile to Compare and History for this session. Reset clears the form.")
+    values = dict(zip(names, examples.get(case, [None] * len(names))))
     row = {}
 
     def field(col, name, label, choices=None, bounds=None):
@@ -154,13 +174,13 @@ with predict:
         else:
             ranges[name] = bounds
         default = values[name]
-        key = case + name
+        key = f"{state.generation}-{case}-{name}"
         if choices is not None:
             options = list(choices)
-            row[name] = col.selectbox(label, options, index=options.index(default),
+            row[name] = col.selectbox(label, options, index=None if default is None else options.index(default),
                                       format_func=choices.get, key=key, help=tips[name])
         else:
-            row[name] = col.number_input(label, *bounds, value=default, key=key, help=tips[name])
+            row[name] = col.number_input(label, *bounds, value=default, placeholder=f"{bounds[0]}–{bounds[1]}", key=key, help=tips[name])
 
     with st.container(key="rest"):
         st.html('<div class="section"><span>01</span>Profile and resting measurements</div>')
@@ -187,21 +207,26 @@ with predict:
 
     primary, secondary = st.columns([3, 1])
     secondary.button("Reset", on_click=reset, width="stretch")
-    original = dict(zip(names, examples[case]))
-    profile = case if row == original else case + " (edited)"
+    missing = [labels[k] for k, v in row.items() if v is None]
+    if missing:
+        st.caption(f"Complete all 13 fields to predict. {13-len(missing)} of 13 filled.")
     current = state.get("current")
-    if current and (row != current["row"] or profile != current["profile"]):
+    if current and (row != current["row"] or case != current.get("source")):
         state.pop("current")
 
-    if primary.button("Predict", type="primary", width="stretch"):
+    if primary.button("Predict", type="primary", width="stretch", disabled=bool(missing)):
         data = frame(model, [row])
         result = int(model.predict(data)[0])
         score = model.decision_function(data)[0]
         base, effects = explain(model, row, list(examples.values()))
-        record = dict(profile=profile, result=result, prediction=predictions[result],
+        profile = case
+        if case == custom or row != values:
+            state.serial += 1
+            profile = f"Profile {state.serial}"
+        record = dict(profile=profile, source=case, result=result, prediction=predictions[result],
                       row=row, display=display_values(row), score=score, base=base, effects=effects)
         state.current = record
-        state.history = [record, *state.history[:19]]
+        state.history = [record, *state.history]
 
     if "current" in state:
         record = state.current
@@ -209,11 +234,11 @@ with predict:
         effects = record["effects"]
         with st.container(key="summary"):
             st.html(f"""<div class="outcome c{result}" role="status">
-            <small>{profile.upper()} &nbsp; / &nbsp; CLASS {result}</small>
+            <small>{record["profile"].upper()} &nbsp; / &nbsp; CLASS {result}</small>
             <strong>{record['prediction']}</strong>
             The SVM placed this profile on the {'positive' if result else 'negative'} side of its
             decision boundary using all 13 inputs. This result cannot confirm or rule out heart disease.</div>""")
-            st.markdown("#### Model confidence · SVM score")
+            st.markdown("#### SVM decision score")
             scale = max(3, abs(score))
             bar("← No disease  ·  0  ·  Disease present →", f"{score:+.3f}", score / scale, True)
             st.caption(f"Scale ±{scale:.2f}. A score closer to zero means a closer decision. This model does not provide calibrated probabilities.")
@@ -222,14 +247,14 @@ with predict:
 
         with st.container(key="details"):
             st.markdown("#### What shaped this prediction?")
-            st.caption("SHAP contributions to the SVM score. Teal shifts toward class 0 and orange toward class 1. These effects depend on the comparison profiles and do not establish medical causes.")
+            st.caption("SHAP contributions to the SVM score. Teal shifts toward class 0 and orange toward class 1. These effects use the original Examples A and B as references and do not establish medical causes.")
             peak = max(map(abs, effects.values())) or 1
             for i, (key, effect) in enumerate(effects.items()):
                 if i < 5:
                     bar(f"{labels[key]} · {record['display'][key]}", f"{effect:+.3f}", effect / peak, True)
             st.caption(f"Reference (mean of A and B) {record['base']:+.3f}  ·  Combined shift {sum(effects.values()):+.3f}  ·  Final score {score:+.3f}")
             with st.expander("All 13 SHAP contributions"):
-                st.table([{"Feature": labels[k], "Value": record["display"][k], "SHAP": f"{v:+.4f}"}
+                grid([{"Feature": labels[k], "Value": record["display"][k], "SHAP": f"{v:+.4f}"}
                           for k, v in effects.items()])
             st.divider()
             st.markdown("#### Your measurements")
@@ -238,19 +263,21 @@ with predict:
                 bar(f"{labels[k]} · {low}–{high}", row[k], (row[k] - low) / (high - low))
 
 with compare, st.container(key="compare"):
-    st.markdown("### Compare sample profiles")
-    st.caption("These original examples stay fixed when you edit the form.")
+    st.markdown("### Compare profiles")
+    st.caption("Examples A and B are fixed. New and edited profiles appear here after Predict, newest first. Scroll sideways to see more profiles.")
     samples = frame(model, list(examples.values()))
-    table = {"Measurement": list(labels.values())}
+    table = {"Measurement": ["Prediction", "SVM score", *labels.values()]}
     for col, (name, inputs), outcome, score in zip(st.columns(2), examples.items(),
                                                    model.predict(samples), model.decision_function(samples)):
         col.html(f'<div class="outcome c{outcome}">{name}<strong>{predictions[outcome]}</strong>SVM score {score:+.3f}</div>')
         display = display_values(dict(zip(names, inputs)))
-        table[name] = [display[k] for k in labels]
-    comparison = pd.DataFrame(table)
-    st.html('<div class="profile-grid">' + comparison.to_html(index=False, border=0, escape=True) + '</div>')
-    with st.expander("Interactive table · sort and export"):
-        st.dataframe(comparison, hide_index=True, height="content")
+        table[name] = [predictions[outcome], f"{score:+.3f}", *display.values()]
+    for item in state.history:
+        if item["profile"] not in examples:
+            table[item["profile"]] = [item["prediction"], f"{item['score']:+.3f}", *item["display"].values()]
+    grid(table)
+    st.download_button("Download comparison CSV", pd.DataFrame(table).to_csv(index=False),
+                       "comparison.csv", "text/csv", on_click="ignore")
 
 with dashboard, st.container(key="dashboard"):
     st.markdown("### Model performance")
@@ -266,14 +293,15 @@ with dashboard, st.container(key="dashboard"):
 
 with history, st.container(key="log"):
     st.markdown("### Prediction history")
-    st.caption("Last 20 predictions in this session, newest first. Reset only clears the form and current result.")
+    st.caption("All predictions in this session, newest first. Clear history also removes saved profiles from Compare.")
     if state.history:
         if st.button("Clear history"):
             state.history = []
+            state.pop("current", None)
             st.rerun()
         for i, item in enumerate(state.history):
             with st.expander(f"{item['profile']} · {item['prediction']} · {item['score']:+.3f}"):
-                st.table([{"Input": labels[k], "Value": v} for k, v in item["display"].items()])
+                grid([{"Input": labels[k], "Value": v} for k, v in item["display"].items()])
                 st.download_button("Download PDF", report(item, labels), f"prediction-{i+1}.pdf",
                                    "application/pdf", key=f"pdf{i}", on_click="ignore")
     else:
