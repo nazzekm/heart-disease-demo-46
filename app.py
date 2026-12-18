@@ -1,3 +1,4 @@
+from analysis_tools import explain, frame, report
 from pathlib import Path
 
 import joblib
@@ -55,55 +56,204 @@ header[data-testid=stHeader]{background:transparent}
 </div>
 """)
 st.html('<div class="note"><b>Educational demo</b> · Use fictional profiles only. Predictions are not medical diagnoses.</div>')
-with st.container(key="cases"):
-    case = st.radio("Choose a sample profile, then edit any measurement", list(examples), horizontal=True)
-values = dict(zip(model.feature_names_in_, examples[case]))
-row = {}
+st.html("""
+<style>
+.st-key-summary,.st-key-details,.st-key-compare,.st-key-dashboard,.st-key-log{
+ background:white;padding:clamp(14px,3vw,28px);border:1px solid #dbe7e9;border-radius:20px}
+.stApp [data-testid=stBaseButton-secondary]{min-height:52px;border-radius:14px}
+.stApp [role=tab] p{font-weight:600;color:#153e49}
+.stApp [role=tab][aria-selected=true]{border-bottom:3px solid #00756e}
+.stApp [data-baseweb=tab-highlight]{background:#00756e}
+.track46{height:9px;background:#eaf1f3;border-radius:9px;position:relative;margin:8px 0 16px}
+.track46 i{position:absolute;height:100%;border-radius:9px}
+.track46 b{position:absolute;height:15px;top:-3px;border-left:1px solid #557482}
+.line46{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#254954}
+.line46 strong{white-space:nowrap}
+.stApp [data-testid=stMetric]{background:#eff8f7;border-radius:15px;padding:16px}
+</style>
+""")
 
-def field(col, name, label, choices=None, bounds=None):
-    default = values[name]
-    key = case + name
-    if choices is not None:
-        options = list(choices)
-        row[name] = col.selectbox(label, options, index=options.index(default),
-                                  format_func=choices.get, key=key)
+tips = {
+    "age": "Age in completed years. The Cleveland sample spans 29 to 77.",
+    "sex": "Binary sex category recorded in the original dataset.",
+    "cp": "Pattern of chest discomfort. Asymptomatic means no reported pain.",
+    "trestbps": "Blood pressure recorded at rest on hospital admission.",
+    "chol": "Total serum cholesterol in milligrams per deciliter.",
+    "fbs": "Whether fasting blood glucose exceeded 120 mg/dL.",
+    "restecg": "Electrical activity of the heart recorded at rest.",
+    "thalach": "Highest pulse recorded during the exercise test.",
+    "exang": "Whether physical exertion triggered chest pain.",
+    "oldpeak": "Drop in the ECG ST segment during exercise compared with rest.",
+    "slope": "Direction of the ECG ST segment at peak exercise.",
+    "ca": "Number of major vessels visible with contrast. Unknown uses the training median.",
+    "thal": "Thallium scan of heart blood flow. A reversible defect improves at rest.",
+}
+labels, choices_by_key, ranges = {}, {}, {}
+names = model.feature_names_in_
+state = st.session_state
+state.setdefault("history", [])
+predictions = ["No heart disease predicted", "Heart disease predicted"]
+colors = ["#008477", "#c35430"]
+
+
+def reset():
+    state.profile = "Example A"
+    for profile in examples:
+        for name in names:
+            state.pop(profile + name, None)
+    state.pop("current", None)
+
+
+def display_values(values):
+    return {k: choices_by_key[k][v] if k in choices_by_key else str(v)
+            for k, v in values.items()}
+
+
+def bar(title, value, fraction, signed=False):
+    center = 50 if signed else 0
+    width = abs(fraction) * (100 - center)
+    left = center - width if fraction < 0 else center
+    color = colors[int(signed and fraction > 0)]
+    tick = '<b style="left:50%"></b>' if signed else ""
+    st.html(f"""<div class="line46"><span>{title}</span><strong>{value}</strong></div>
+    <div class="track46"><i style="left:{left}%;width:{width}%;background:{color}"></i>{tick}</div>""")
+
+
+predict, compare, dashboard, history = st.tabs(["Predict", "Compare", "Model", "History"])
+with predict:
+    with st.container(key="cases"):
+        case = st.radio("Choose a sample profile, then edit any measurement", list(examples), horizontal=True, key="profile")
+    values = dict(zip(model.feature_names_in_, examples[case]))
+    row = {}
+
+    def field(col, name, label, choices=None, bounds=None):
+        labels[name] = label
+        if choices:
+            choices_by_key[name] = choices
+        else:
+            ranges[name] = bounds
+        default = values[name]
+        key = case + name
+        if choices is not None:
+            options = list(choices)
+            row[name] = col.selectbox(label, options, index=options.index(default),
+                                      format_func=choices.get, key=key, help=tips[name])
+        else:
+            row[name] = col.number_input(label, *bounds, value=default, key=key, help=tips[name])
+
+    with st.container(key="rest"):
+        st.html('<div class="section"><span>01</span>Profile and resting measurements</div>')
+        a,b,c = st.columns(3)
+        field(a,"age","Age (years)",bounds=(29,77))
+        field(b,"sex","Sex in dataset",{0:"Female",1:"Male"})
+        field(c,"cp","Chest pain type",{1:"Typical angina",2:"Atypical angina",3:"Non-anginal pain",4:"Asymptomatic"})
+        a,b = st.columns(2)
+        field(a,"trestbps","Resting blood pressure (mmHg)",bounds=(94,200))
+        field(b,"chol","Serum cholesterol (mg/dL)",bounds=(126,564))
+        yes_no = {0:"No",1:"Yes"}
+        field(a,"fbs","Fasting blood sugar > 120 mg/dL",yes_no)
+        field(b,"restecg","Resting ECG",{0:"Normal",1:"ST–T abnormality",2:"Left ventricular hypertrophy"})
+
+    with st.container(key="exercise"):
+        st.html('<div class="section"><span>02</span>Exercise and imaging</div>')
+        a,b = st.columns(2)
+        field(a,"thalach","Maximum heart rate (bpm)",bounds=(71,202))
+        field(b,"exang","Exercise-induced angina",yes_no)
+        field(a,"oldpeak","Exercise ST depression (oldpeak)",bounds=(0.0,6.2))
+        field(b,"slope","Peak exercise ST slope",{1:"Upsloping",2:"Flat",3:"Downsloping"})
+        field(a,"ca","Major vessels seen on fluoroscopy",{0:"0",1:"1",2:"2",3:"3",-1:"Unknown"})
+        field(b,"thal","Thal test result",{"normal":"Normal","fixed_defect":"Fixed defect","reversible_defect":"Reversible defect","unknown":"Unknown"})
+
+    primary, secondary = st.columns([3, 1])
+    secondary.button("Reset", on_click=reset, width="stretch")
+    original = dict(zip(names, examples[case]))
+    profile = case if row == original else case + " (edited)"
+    current = state.get("current")
+    if current and (row != current["row"] or profile != current["profile"]):
+        state.pop("current")
+
+    if primary.button("Predict", type="primary", width="stretch"):
+        data = frame(model, [row])
+        result = int(model.predict(data)[0])
+        score = model.decision_function(data)[0]
+        base, effects = explain(model, row, list(examples.values()))
+        record = dict(profile=profile, result=result, prediction=predictions[result],
+                      row=row, display=display_values(row), score=score, base=base, effects=effects)
+        state.current = record
+        state.history = [record, *state.history[:19]]
+
+    if "current" in state:
+        record = state.current
+        result, score = record["result"], record["score"]
+        effects = record["effects"]
+        with st.container(key="summary"):
+            st.html(f"""<div class="outcome c{result}" role="status">
+            <small>{profile.upper()} &nbsp; / &nbsp; CLASS {result}</small>
+            <strong>{record['prediction']}</strong>
+            The SVM placed this profile on the {'positive' if result else 'negative'} side of its
+            decision boundary using all 13 inputs. This result cannot confirm or rule out heart disease.</div>""")
+            st.markdown("#### Model confidence · SVM score")
+            scale = max(3, abs(score))
+            bar("← No disease  ·  0  ·  Disease present →", f"{score:+.3f}", score / scale, True)
+            st.caption(f"Scale ±{scale:.2f}. A score closer to zero means a closer decision. This model does not provide calibrated probabilities.")
+            st.download_button("Download PDF report", report(record, labels),
+                               "heart-prediction.pdf", "application/pdf", width="stretch", on_click="ignore")
+
+        with st.container(key="details"):
+            st.markdown("#### What shaped this prediction?")
+            st.caption("SHAP contributions to the SVM score. Teal shifts toward class 0 and orange toward class 1. These effects depend on the comparison profiles and do not establish medical causes.")
+            peak = max(map(abs, effects.values())) or 1
+            for i, (key, effect) in enumerate(effects.items()):
+                if i < 5:
+                    bar(f"{labels[key]} · {record['display'][key]}", f"{effect:+.3f}", effect / peak, True)
+            st.caption(f"Reference (mean of A and B) {record['base']:+.3f}  ·  Combined shift {sum(effects.values()):+.3f}  ·  Final score {score:+.3f}")
+            with st.expander("All 13 SHAP contributions"):
+                st.table([{"Feature": labels[k], "Value": record["display"][k], "SHAP": f"{v:+.4f}"}
+                          for k, v in effects.items()])
+            st.divider()
+            st.markdown("#### Your measurements")
+            st.caption("Each bar spans the observed dataset range. The endpoints are not clinical thresholds.")
+            for k, (low, high) in ranges.items():
+                bar(f"{labels[k]} · {low}–{high}", row[k], (row[k] - low) / (high - low))
+
+with compare, st.container(key="compare"):
+    st.markdown("### Compare sample profiles")
+    st.caption("These original examples stay fixed when you edit the form.")
+    samples = frame(model, list(examples.values()))
+    table = {"Measurement": list(labels.values())}
+    for col, (name, inputs), outcome, score in zip(st.columns(2), examples.items(),
+                                                   model.predict(samples), model.decision_function(samples)):
+        col.html(f'<div class="outcome c{outcome}">{name}<strong>{predictions[outcome]}</strong>SVM score {score:+.3f}</div>')
+        display = display_values(dict(zip(names, inputs)))
+        table[name] = [display[k] for k in labels]
+    st.dataframe(table, hide_index=True, height="content")
+
+with dashboard, st.container(key="dashboard"):
+    st.markdown("### Model performance")
+    st.caption("Reported project metrics · UCI Cleveland · 303 records")
+    for col, item in zip(st.columns(3), [("Test accuracy", "90.2%"), ("Recall", "87.5%"), ("5-fold accuracy", "81.8%")]):
+        col.metric(*item)
+    st.markdown("#### Test results")
+    bar("Correct predictions", "55 / 61", 55 / 61)
+    bar("Positive cases identified", "28 / 32", 28 / 32)
+    st.write("The RBF support vector machine trained on 242 records. Its pipeline fills missing vessel counts, scales six measurements and encodes categories into 19 model inputs.")
+    st.write("Cross-validation averages five training folds. The small test set of 61 records limits how well these results generalize.")
+    st.markdown("[UCI Heart Disease dataset](https://doi.org/10.24432/C52P4X)")
+
+with history, st.container(key="log"):
+    st.markdown("### Prediction history")
+    st.caption("Last 20 predictions in this session, newest first. Reset only clears the form and current result.")
+    if state.history:
+        if st.button("Clear history"):
+            state.history = []
+            st.rerun()
+        for i, item in enumerate(state.history):
+            with st.expander(f"{item['profile']} · {item['prediction']} · {item['score']:+.3f}"):
+                st.table([{"Input": labels[k], "Value": v} for k, v in item["display"].items()])
+                st.download_button("Download PDF", report(item, labels), f"prediction-{i+1}.pdf",
+                                   "application/pdf", key=f"pdf{i}", on_click="ignore")
     else:
-        row[name] = col.number_input(label, *bounds, value=default, key=key)
-
-with st.container(key="rest"):
-    st.html('<div class="section"><span>01</span>Profile and resting measurements</div>')
-    a,b,c = st.columns(3)
-    field(a,"age","Age (years)",bounds=(29,77))
-    field(b,"sex","Sex in dataset",{0:"Female",1:"Male"})
-    field(c,"cp","Chest pain type",{1:"Typical angina",2:"Atypical angina",3:"Non-anginal pain",4:"Asymptomatic"})
-    a,b = st.columns(2)
-    field(a,"trestbps","Resting blood pressure (mmHg)",bounds=(94,200))
-    field(b,"chol","Serum cholesterol (mg/dL)",bounds=(126,564))
-    yes_no = {0:"No",1:"Yes"}
-    field(a,"fbs","Fasting blood sugar > 120 mg/dL",yes_no)
-    field(b,"restecg","Resting ECG",{0:"Normal",1:"ST–T abnormality",2:"Left ventricular hypertrophy"})
-
-with st.container(key="exercise"):
-    st.html('<div class="section"><span>02</span>Exercise and imaging</div>')
-    a,b = st.columns(2)
-    field(a,"thalach","Maximum heart rate (bpm)",bounds=(71,202))
-    field(b,"exang","Exercise-induced angina",yes_no)
-    field(a,"oldpeak","Exercise ST depression (oldpeak)",bounds=(0.0,6.2))
-    field(b,"slope","Peak exercise ST slope",{1:"Upsloping",2:"Flat",3:"Downsloping"})
-    field(a,"ca","Major vessels seen on fluoroscopy",{0:"0",1:"1",2:"2",3:"3",-1:"Unknown"})
-    field(b,"thal","Thal test result",{"normal":"Normal","fixed_defect":"Fixed defect","reversible_defect":"Reversible defect","unknown":"Unknown"})
-
-if st.button("Predict",type="primary",width="stretch"):
-    if row["ca"] == -1:
-        row["ca"] = float("nan")
-    result = int(model.predict(pd.DataFrame([row], columns=model.feature_names_in_))[0])
-    label = "Disease present" if result else "No disease"
-    st.html(f'<div class="outcome c{result}" role="status"><strong>Prediction: {label} (class {result})</strong>Predicted dataset label for this fictional profile. For educational use only.</div>')
-
-with st.expander("About the saved model"):
-    st.write("RBF support vector machine · 242 training records · 61 test records. The saved pipeline fills missing vessel counts, standardizes six measurements and encodes categories into a total of 19 inputs.")
-    st.write("Test accuracy 90.2% (55/61) · Recall 87.5% (28/32) · Five-fold training accuracy 81.8% on average. The small test set limits generalization.")
-    st.markdown("[UCI Heart Disease dataset](https://doi.org/10.24432/C52P4X) · Cleveland subset. Numeric inputs use the observed ranges.")
+        st.info("Use Predict to save your first result here.")
 
 st.html("""
 <style>
