@@ -60,7 +60,18 @@ st.html("""
 <style>
 .st-key-summary,.st-key-details,.st-key-compare,.st-key-dashboard,.st-key-log{
  background:white;padding:clamp(14px,3vw,28px);border:1px solid #dbe7e9;border-radius:20px}
-.stApp [data-testid=stBaseButton-secondary]{min-height:52px;border-radius:14px}
+/* Keep controls paired with the light card palette in every Streamlit theme. */
+.stApp :is([data-testid=stBaseButton-secondary],[data-testid=stDownloadButton] button){
+ min-height:52px;border-radius:14px;background:#e4f5f3!important;border:1px solid #48877f!important}
+.stApp :is([data-testid=stBaseButton-secondary],[data-testid=stDownloadButton] button):hover{background:#c9ebe6!important}
+.stApp :is([data-testid=stBaseButton-secondary],[data-testid=stDownloadButton] button):focus-visible{outline:3px solid #00756e;outline-offset:2px}
+.stApp :is([data-testid=stBaseButton-secondary],[data-testid=stDownloadButton] button,[data-testid=stMetric],[data-testid=stTooltipIcon]),
+.stApp :is([data-testid=stBaseButton-secondary],[data-testid=stDownloadButton] button,[data-testid=stMetric],[data-testid=stTooltipIcon]) *{
+ color:#103845!important;-webkit-text-fill-color:#103845!important}
+.stApp :is([data-testid=stBaseButton-secondary],[data-testid=stDownloadButton] button) p{font-weight:650}
+.stApp [data-testid=stCaptionContainer] p{color:#45626c!important}
+.stApp [data-testid=stExpander] summary{background:#eff8f7!important;color:#103845!important}
+.stApp [data-testid=stExpander] summary *{color:#103845!important}
 .stApp [role=tab] p{font-weight:600;color:#153e49}
 .stApp [role=tab][aria-selected=true]{border-bottom:3px solid #00756e}
 .stApp [data-baseweb=tab-highlight]{background:#00756e}
