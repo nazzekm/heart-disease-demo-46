@@ -19,7 +19,18 @@ examples = {
 st.html("""
 <style>
 .stApp{background:#eff6f6;color:#103845;color-scheme:light;--st-text-color:#103845;--st-secondary-background-color:#f3f8f9;--st-background-color:white;--st-primary-color:#007975}
-header[data-testid=stHeader]{background:transparent}
+header[data-testid=stHeader]{background:#eff6f6!important}
+header[data-testid=stHeader] :is(button,a,svg,span,i){color:#103845!important}
+header[data-testid=stHeader] button:hover{background:#d9efec!important}
+header[data-testid=stHeader] svg:not([fill="none"]),header[data-testid=stHeader] svg path:not([fill="none"]){fill:currentColor!important}
+header[data-testid=stHeader] svg [stroke]:not([stroke="none"]){stroke:currentColor!important}
+.stApp .profile-grid{overflow:auto;border:1px solid #c6deda;border-radius:12px}
+.stApp .profile-grid table{width:100%;border-collapse:collapse;margin:0;font-size:14px}
+.stApp .profile-grid :is(td,th){padding:10px 12px;text-align:left!important;color:#103845!important;background:white!important;border:0;border-bottom:1px solid #dcebe9}
+.stApp .profile-grid tr:nth-child(even) td{background:#f3f9f8!important}
+.stApp .profile-grid th{background:#d9f2ee!important;font-weight:700}
+.stApp .profile-grid tbody tr:hover td{background:#e1f4ef!important}
+@media(max-width:600px){.stApp .profile-grid :is(td,th){padding:8px 5px;font-size:13px;overflow-wrap:anywhere}}
 .stMainBlockContainer{max-width:1000px;padding:3.7rem 1.3rem 3rem}
 .hero{position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(115deg,#082c41 15%,#075360 75%,#087975);padding:32px 36px;color:white}
 .hero .pulse{background:center/contain no-repeat url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMzAgMjIwIiBhcmlhLWhpZGRlbj0idHJ1ZSI+CjxkZWZzPjxwYXR0ZXJuIGlkPSJncmlkNDYiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTTE4IDBIMFYxOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOThmZmVkIiBvcGFjaXR5PSIuMjMiLz48L3BhdHRlcm4+PC9kZWZzPgo8cmVjdCB3aWR0aD0iMzMwIiBoZWlnaHQ9IjIyMCIgZmlsbD0idXJsKCNncmlkNDYpIi8+CjxwYXRoIGQ9Ik0xNjYgMTg2IEMxNDcgMTY1IDc3IDEyNyA3NyA3OCBBNDkgNDkgMCAwIDEgMTY2IDUxIEE0OSA0OSAwIDAgMSAyNTUgNzggQzI1NSAxMjcgMTg1IDE2NSAxNjYgMTg2WiIgc3Ryb2tlPSIjNzllN2NlIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9IiM2Y2VhY2UiIGZpbGwtb3BhY2l0eT0iLjE2Ii8+CjxwYXRoIGQ9Ik0wIDExMUg4MFE4OCAxMTEgOTQgMTAyVDEwOSAxMTFIMTM2TDE0OCAxMzQgMTYzIDYzIDE3OCAxNTEgMTkyIDExMUgyMDlRMjIwIDg0IDIzMyAxMTFIMzMwIiBmaWxsPSJub25lIiBzdHJva2U9IiNhMWZmZTQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxjaXJjbGUgY3g9IjI3MyIgY3k9IjExMSIgcj0iMTAiIGZpbGw9IiM5OGZmZGYiIG9wYWNpdHk9Ii4yNCIvPjxjaXJjbGUgY3g9IjI3MyIgY3k9IjExMSIgcj0iNSIgZmlsbD0iI2JjZmZlYiIvPgo8L3N2Zz4=);position:absolute;right:0;top:0;width:38%;height:100%}
@@ -237,7 +248,10 @@ with compare, st.container(key="compare"):
         col.html(f'<div class="outcome c{outcome}">{name}<strong>{predictions[outcome]}</strong>SVM score {score:+.3f}</div>')
         display = display_values(dict(zip(names, inputs)))
         table[name] = [display[k] for k in labels]
-    st.dataframe(table, hide_index=True, height="content")
+    comparison = pd.DataFrame(table)
+    st.html('<div class="profile-grid">' + comparison.to_html(index=False, border=0, escape=True) + '</div>')
+    with st.expander("Interactive table · sort and export"):
+        st.dataframe(comparison, hide_index=True, height="content")
 
 with dashboard, st.container(key="dashboard"):
     st.markdown("### Model performance")
